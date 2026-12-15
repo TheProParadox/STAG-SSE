@@ -1,0 +1,170 @@
+# Joint Cascadia + Hikurangi configuration behind the results table in README.md.
+# Relative paths resolve against the repository root (the parent of configs/).
+
+work_dir: work/joint_etsfree_final         # intermediate data products (windows, splits, graphs)
+run_dir: runs/joint_etsfree_final          # checkpoints, predictions, metrics
+seed: 1234
+
+# ----------------------------------------------------------------------------------
+# Input data per margin: daily residuals (<site>*.neu.Z) and station-level SSE labels
+# (site, start_time, end_time in decimal years).
+# ----------------------------------------------------------------------------------
+regions:
+  nz:
+    gnss_dir: data/gnss/GLB_Clean_ResidNeuTimeSeries_comb_20260609
+    stations: data/stations/stations_nz.json
+    catalog: data/labels/slow_slip_events_timings_nz_etsfree_final.csv
+    series_start_year: 2000.0     # first sample read from each station record
+    seaward_reference_azimuth_deg: 102.8   # mean trench-normal azimuth (regional association)
+    association_radius_km: 95.0            # spatial scale of co-detecting stations
+  cascadia:
+    gnss_dir: data/gnss/WNAM_Filter_ResidNeuTimeSeries_comb_20260522
+    stations: data/stations/stations_cascadia.json
+    catalog: data/labels/slow_slip_events_timings_cascadia_etsfree_final.csv
+    series_start_year: 1995.0
+    seaward_reference_azimuth_deg: 252.9
+    association_radius_km: 155.0
+
+fault_meshes:                     # triangulated interface meshes (VRTX id lon lat depth_km)
+  cascadia: data/faults/FaultGeom_Cascadia.txt
+  hikurangi: data/faults/FaultGeom_Hikurangi.txt
+
+# ----------------------------------------------------------------------------------
+# Sliding windows.
+# ----------------------------------------------------------------------------------
+windows:
+  n_days: 90                      # T, samples per window
+  stride_days: 5                  # step between consecutive window starts (in samples)
+  max_gap_days: 3                 # largest tolerated hole between successive samples
+  series_end_year: 2026.999
+  components: [N, E]
+
+# ----------------------------------------------------------------------------------
+# Chronological split with buffers on each side of the split boundaries.
+# A window belongs to a split according to its center time.
+# ----------------------------------------------------------------------------------
+split:
+  start_year: 2004.0              # windows must lie entirely inside [start_year, end_year]
+  end_year: 2026.9999
+  train_end_year: 2018.9999
+  valid_start_year: 2019.0
+  valid_end_year: 2021.9999
+  test_start_year: 2022.0
+  gap_years: 0.25
+
+# ----------------------------------------------------------------------------------
+# Local station graph.
+# ----------------------------------------------------------------------------------
+graph:
+  radius_km: 150.0
+  k_max: 12                       # neighbours per graph (N = k_max + 1 nodes)
+  candidate_multiplier: 3         # candidates tried = multiplier x k_max, nearest first within radius_km
+  min_coverage: 0.85              # a neighbour window must cover this fraction of the center span
+  sigma_km: 50.0                  # Gaussian adjacency length scale
+  center_clip_sigma: 5.0          # winsorize the center trace at mean +/- 5 std (per window, channel)
+
+# ----------------------------------------------------------------------------------
+# Input preprocessing applied at load time.
+# ----------------------------------------------------------------------------------
+preprocessing:
+  common_mode: true               # subtract the regional daily network median
+  seaward_rotation: true          # rotate (N, E) -> (seaward, along-strike)
+  seaward_k_vertices: 60          # mesh vertices used in the local plane fit
+
+# ----------------------------------------------------------------------------------
+# Network.
+# ----------------------------------------------------------------------------------
+model:
+  conv_channels: [64, 128, 256]
+  conv_kernels: [5, 3, 3]
+  conv_strides: [2, 1, 1]
+  hidden: 256
+  n_layers: 4
+  n_heads: 8
+  ffn_mult: 4
+  layerscale_init: 0.01
+  edge_bias_init: 1.0
+
+# ----------------------------------------------------------------------------------
+# Self-supervised pretraining (train + valid windows, no labels).
+# Batch sizes are per GPU (DataParallel multiplies them by the GPU count).
+# ----------------------------------------------------------------------------------
+pretrain:
+  epochs: 25
+  batch_size: 160
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  warmup_frac: 0.1
+  grad_clip: 1.0
+  dropout: 0.1
+  mask_span: 6                    # latent steps per temporal mask span
+  mask_time_start: 0.15           # target fraction of centre latent steps masked (upper bound; spans overlap)
+  mask_time_end: 0.50
+  mask_center_start: 0.0          # fraction of windows whose whole center is masked
+  mask_center_end: 0.30
+  curriculum_ramp: 0.6            # fraction of epochs over which both curricula ramp
+  quantizer_groups: 4
+  quantizer_codes: 256
+  quantizer_code_dim: 64
+  gumbel_temp_start: 1.5
+  gumbel_temp_end: 0.7
+  n_negatives: 50
+  infonce_temp: 0.1
+  diversity_weight: 1.0
+  grad_checkpoint: false
+
+# ----------------------------------------------------------------------------------
+# Supervised detection fine-tuning.
+# ----------------------------------------------------------------------------------
+finetune:
+  epochs: 50
+  batch_size: 64
+  lr: 2.0e-4                      # detection head
+  encoder_lr: 1.0e-5              # pretrained backbone
+  weight_decay: 3.0e-4
+  head_dropout: 0.3
+  backbone_dropout: 0.1
+  lambda_reg: 0.4
+  iou_weight: 1.0
+  focal_alpha: 0.3
+  focal_gamma: 2.5
+  pos_weight: 4.0
+  freeze_encoder_epochs: 7
+  early_stop_patience: 10
+  plateau_patience: 4             # ReduceLROnPlateau on the validation score
+  plateau_factor: 0.5
+  grad_clip: 1.0
+  balanced_sampling: true
+  grad_checkpoint: true
+
+# ----------------------------------------------------------------------------------
+# Station-level event formation and evaluation.
+# ----------------------------------------------------------------------------------
+events:
+  smooth_windows: 5               # causal rolling mean of window probabilities per station
+  eval_splits:                    # labels are assigned to a split by their start time
+    train: [0.0, 2019.0]
+    valid: [2019.0, 2022.0]
+    test: [2022.0, 2100.0]
+  iou_thresholds: [0.1, 0.3, 0.5]
+
+# ----------------------------------------------------------------------------------
+# Regional event association (station detections -> regional SSE catalogue).
+# The association radius is set per region (regions.<name>.association_radius_km).
+# ----------------------------------------------------------------------------------
+regional:
+  min_confirm: 4                  # distinct active stations needed to confirm an event
+  min_bridge: 2                   # active member stations needed to keep growing a confirmed event
+  azimuth_tolerance_deg: 90.0
+  azimuth_edge_days: 5.0
+
+# ----------------------------------------------------------------------------------
+# Static offsets of regional events (inverse-variance weighted pre/post means; slip-inversion input).
+# Duration tiers: [max_duration_days, window_days, buffer_days].
+# ----------------------------------------------------------------------------------
+displacement:
+  min_epochs: 2
+  tiers:
+    - [50, 7, 0]
+    - [70, 10, 3]
+    - [.inf, 14, 5]

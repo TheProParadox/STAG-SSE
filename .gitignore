@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.ipynb_checkpoints/
+.DS_Store
+
+# Input data are not versioned
+data/*
+!data/README.md
+
+# Generated data products and model outputs
+work/
+runs/
+*.npz
+*.pth

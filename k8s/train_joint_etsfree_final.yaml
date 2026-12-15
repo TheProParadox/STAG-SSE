@@ -1,0 +1,70 @@
+# Full STAG-SSE pipeline on 4 GPUs; the repository and data live on the shared PVC.
+#   kubectl apply -f k8s/train_joint_etsfree_final.yaml && kubectl logs -f job/stag-sse-joint-etsfree-final
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stag-sse-joint-etsfree-final
+  labels: {app: stag-sse, run: joint-etsfree-final}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 172800
+  template:
+    metadata:
+      labels: {app: stag-sse, run: joint-etsfree-final}
+    spec:
+      restartPolicy: Never
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: kubernetes.io/hostname, operator: NotIn, values: [hcc-chase-shor-c4705.unl.edu]}
+      containers:
+        - name: stag-sse
+          image: pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime
+          workingDir: /root/data/pinn/STAG-SSE
+          env:
+            - {name: PYTHONUNBUFFERED, value: "1"}
+            - {name: STAGES, value: "all"}            # or e.g. "finetune predict evaluate"
+          volumeMounts:
+            - {mountPath: /root/data, name: gnn}
+            - {mountPath: /dev/shm, name: dshm}
+          resources:
+            limits: {memory: 160Gi, cpu: "16", nvidia.com/gpu: "4"}
+            requests: {memory: 160Gi, cpu: "16", nvidia.com/gpu: "4"}
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              REPO=/root/data/pinn/STAG-SSE
+              DS=/root/data/pinn/datasets
+              TACLS=/root/data/pinn/ES3-TACLS/tacls
+              FINAL=$TACLS/outputs-new/outputs_joint_st_graphfm_ampnorm_geo_cm_etsfree_final
+              cd "$REPO"
+
+              # Input data in the layout expected by configs/joint_etsfree_final.yaml.
+              mkdir -p data/gnss data/stations data/labels data/faults
+              ln -sfn $DS/GLB_Clean_ResidNeuTimeSeries_comb_20260609   data/gnss/GLB_Clean_ResidNeuTimeSeries_comb_20260609
+              ln -sfn $DS/WNAM_Filter_ResidNeuTimeSeries_comb_20260522 data/gnss/WNAM_Filter_ResidNeuTimeSeries_comb_20260522
+              ln -sfn $TACLS/data_final/data_joint_etsfree_final/nz/stations.json       data/stations/stations_nz.json
+              ln -sfn $TACLS/data_final/data_joint_etsfree_final/cascadia/stations.json data/stations/stations_cascadia.json
+              ln -sfn $FINAL/slow_slip_events_timings_nz_etsfree_final.csv       data/labels/slow_slip_events_timings_nz_etsfree_final.csv
+              ln -sfn $FINAL/slow_slip_events_timings_cascadia_etsfree_final.csv data/labels/slow_slip_events_timings_cascadia_etsfree_final.csv
+              ln -sfn $DS/FaultGeom_Hikurangi.txt data/faults/FaultGeom_Hikurangi.txt
+              ln -sfn $DS/FaultGeom_Cascadia.txt  data/faults/FaultGeom_Cascadia.txt
+
+              pip install --no-cache-dir --quiet ".[test]" "numpy<2"   # torch 2.1 is built against NumPy 1.x
+              nvidia-smi
+              pytest -q tests
+
+              for stage in $STAGES; do
+                stag-sse "$stage" --config configs/joint_etsfree_final.yaml
+              done
+      volumes:
+        - name: gnn
+          persistentVolumeClaim: {claimName: gnn}
+        - name: dshm
+          emptyDir: {medium: Memory, sizeLimit: 64Gi}

@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the manuscript below."
+title: "STAG-SSE"
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/TheProParadox/STAG-SSE"
+authors:
+  - family-names: Glehman
+    given-names: Jonatan
+    affiliation: "Scripps Institution of Oceanography, University of California San Diego"
+  - family-names: Chandna
+    given-names: Bhavik
+    affiliation: "Scripps Institution of Oceanography, University of California San Diego"
+  - family-names: Bock
+    given-names: Yehuda
+    affiliation: "Scripps Institution of Oceanography, University of California San Diego"
+  - family-names: Gabriel
+    given-names: Alice-Agnes
+    affiliation: "Scripps Institution of Oceanography, University of California San Diego; Ludwig-Maximilians-Universität München"
+  - family-names: Liu
+    given-names: Zhen
+    affiliation: "Jet Propulsion Laboratory, California Institute of Technology"
+preferred-citation:
+  type: unpublished
+  status: in-preparation
+  title: "Automated Network-Aware Detection of Slow Slip Events from Continuous GNSS Observations across the Cascadia and Hikurangi Subduction Zones"
+  authors:
+    - family-names: Glehman
+      given-names: Jonatan
+      affiliation: "Scripps Institution of Oceanography, University of California San Diego"
+    - family-names: Chandna
+      given-names: Bhavik
+      affiliation: "Scripps Institution of Oceanography, University of California San Diego"
+    - family-names: Bock
+      given-names: Yehuda
+      affiliation: "Scripps Institution of Oceanography, University of California San Diego"
+    - family-names: Gabriel
+      given-names: Alice-Agnes
+      affiliation: "Scripps Institution of Oceanography, University of California San Diego; Ludwig-Maximilians-Universität München"
+    - family-names: Liu
+      given-names: Zhen
+      affiliation: "Jet Propulsion Laboratory, California Institute of Technology"
