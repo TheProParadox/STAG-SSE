@@ -1,0 +1,42 @@
+{
+  "title": "STAG-SSE: Spatiotemporal Graph Network for Slow-Slip Event Detection from Continuous GNSS Observations",
+  "description": "STAG-SSE is an open-source, network-aware machine-learning pipeline for detecting slow-slip events (SSEs) in continuous GNSS observations from Cascadia and Hikurangi. It combines station-centered spatiotemporal graphs, displacement and velocity streams, temporal self-attention, adjacency-biased graph attention, and self-supervised pretraining to detect station-level SSE intervals and associate them into regional events. The package also estimates static offsets for geodetic slip inversion. The repository includes training, inference, evaluation, regional association, experimental configurations, and synthetic-data tests. Input GNSS datasets, labels, and trained model weights are not included; see README.md for data requirements and reproducibility instructions.",
+  "creators": [
+    {
+      "name": "Glehman, Jonatan",
+      "affiliation": "Scripps Institution of Oceanography, University of California San Diego"
+    },
+    {
+      "name": "Chandna, Bhavik",
+      "affiliation": "Scripps Institution of Oceanography, University of California San Diego"
+    },
+    {
+      "name": "Bock, Yehuda",
+      "affiliation": "Scripps Institution of Oceanography, University of California San Diego"
+    },
+    {
+      "name": "Gabriel, Alice-Agnes",
+      "affiliation": "Scripps Institution of Oceanography, University of California San Diego; Ludwig-Maximilians-Universität München"
+    },
+    {
+      "name": "Liu, Zhen",
+      "affiliation": "Jet Propulsion Laboratory, California Institute of Technology"
+    }
+  ],
+  "keywords": [
+    "slow slip events",
+    "GNSS",
+    "geodesy",
+    "graph neural networks",
+    "spatiotemporal learning",
+    "Cascadia",
+    "Hikurangi",
+    "subduction zones",
+    "self-supervised learning"
+  ],
+  "license": "mit",
+  "upload_type": "software",
+  "access_right": "open",
+  "version": "1.0.0",
+  "language": "eng"
+}
